@@ -1,311 +1,358 @@
-# 💬 QuickChat
+# QuickChat
 
-<div align="center">
+QuickChat is a full-stack, real-time one-to-one chat application. It has a React + Vite frontend and an Express + Socket.IO backend backed by MongoDB and Cloudinary.
 
-**A modern, full-stack real-time chat application**
+## Project Overview
 
-[Features](#-features) • [Tech Stack](#-tech-stack) • [Requirements](#-requirements) • [Installation](#-installation) • [Run Locally](#-run-locally) • [Environment Variables](#-environment-variables) • [Deployment](#-deployment)
+The repository contains two independent npm projects:
 
-</div>
+- `client/` — responsive React interface, authentication state, chat state, REST calls, and Socket.IO client
+- `server/` — Express REST API, JWT authentication, MongoDB models, Cloudinary uploads, and Socket.IO server
 
----
+The frontend communicates with the backend through:
 
-## 📖 About
+- REST API requests using Axios
+- JWT authentication through a custom `token` request header
+- Socket.IO events authenticated with the same JWT
 
-**QuickChat** is a responsive real-time messaging application built with React, Express, MongoDB, and Socket.IO. It supports secure account authentication, live online presence, instant messages, typing indicators, image sharing, message editing/deletion, unseen-message counts, and profile customization.
+## Features
 
-The project is divided into two independent applications:
+- Signup and login with bcrypt password hashing
+- JWT-based authenticated REST requests and socket connections
+- Persistent login using a token stored in browser local storage
+- One-to-one text and image messaging
+- Real-time message delivery
+- Real-time typing indicators
+- Online/offline indicators
+- Unseen-message counters
+- Read/seen status for sent messages
+- Edit and delete sent text messages
+- Emoji picker
+- Desktop notification opt-in
+- Search for users by full name
+- Responsive chat layout for desktop and mobile
+- Profile editing for name, bio, and profile image
+- Shared media gallery for the selected conversation
+- Automatic chat scrolling
+- Toast feedback for success and errors
 
-- **`client`** - React + Vite frontend
-- **`server`** - Express + Socket.IO backend
-- start from - https://github.com/jagdishsuthar-capsitech/QuickChat.git and end very beautiful
+## Tech Stack
 
----
+### Client
 
-## ✨ Features
+| Technology       | Purpose                                 |
+| ---------------- | --------------------------------------- |
+| React 19         | UI components and application state     |
+| Vite 8           | Development server and production build |
+| React Router 7   | Login, home, and profile routes         |
+| Tailwind CSS 4   | Utility styling                         |
+| Axios            | REST API requests                       |
+| Socket.IO Client | Real-time events                        |
+| Emoji Mart       | Emoji picker                            |
+| React Hot Toast  | Notifications                           |
 
-- 🔐 Secure signup, login, logout, and JWT authentication
-- 💬 Real-time one-to-one messaging with Socket.IO
-- 🟢 Live online-user status
-- ✍️ Real-time typing indicators
-- 🖼️ Image and media sharing through Cloudinary
-- ✏️ Edit and delete sent messages
-- 👀 Seen-message status and unseen-message counters
-- 👤 Profile updates with name, bio, and profile image
-- 📱 Responsive chat interface for desktop and mobile
-- 🔔 Toast notifications for success and error feedback
-- 🔄 Multiple-tab/device socket support
+### Server
 
----
+| Technology           | Purpose                              |
+| -------------------- | ------------------------------------ |
+| Node.js / ES modules | Runtime and module system            |
+| Express 5            | REST API                             |
+| MongoDB / Mongoose   | Users, messages, and presence data   |
+| Socket.IO            | Real-time delivery and typing events |
+| JSON Web Token       | Authentication                       |
+| bcryptjs             | Password hashing                     |
+| Cloudinary           | Profile and chat image storage       |
+| dotenv               | Environment configuration            |
+| CORS                 | Cross-origin API access              |
 
-## 🛠️ Tech Stack
+## Requirements
 
-### Frontend
+- Node.js 20.19+ or 22.12+
+- npm
+- MongoDB database, either local or hosted
+- Cloudinary account for image uploads
+- Two terminal windows for local development
 
-- React 19
-- Vite 8
-- React Router
-- Tailwind CSS 4
-- Axios
-- Socket.IO Client
-- Emoji Mart
-- React Hot Toast
+The client and server are separate npm projects. Install dependencies in both directories.
 
-### Backend
-
-- Node.js
-- Express 5
-- MongoDB with Mongoose
-- Socket.IO
-- JSON Web Tokens (JWT)
-- bcryptjs
-- Cloudinary
-- dotenv
-- CORS
-
----
-
-## ✅ Requirements
-
-Before starting, install:
-
-- **Node.js 20.19+** or **22.12+**
-- **npm** (included with Node.js)
-- A **MongoDB database** — MongoDB Atlas or local MongoDB
-- A **Cloudinary account** for image uploads
-- A code editor such as **VS Code** (recommended)
-
-> The frontend and backend are separate npm projects, so dependencies must be installed in both folders.
-
----
-
-## 📁 Project Structure
+## Project Structure
 
 ```text
 QuickChat/
-├── client/                 # React frontend
-│   ├── context/            # Authentication and chat contexts
-│   ├── public/             # Public static files
+├── client/
+│   ├── context/
+│   │   ├── AuthContext.jsx       # Authentication, socket, and online user state
+│   │   └── ChatContext.jsx       # Users, messages, typing, and notifications
+│   ├── public/
+│   │   └── bgImage.svg
 │   ├── src/
-│   │   ├── components/     # Chat UI components
-│   │   ├── pages/          # Login, home, and profile pages
-│   │   └── App.jsx
+│   │   ├── assets/
+│   │   ├── components/
+│   │   │   ├── ChatContainer.jsx
+│   │   │   ├── RightSidebar.jsx
+│   │   │   └── Sidebar.jsx
+│   │   ├── pages/
+│   │   │   ├── HomePage.jsx
+│   │   │   ├── LoginPage.jsx
+│   │   │   └── ProfilePage.jsx
+│   │   ├── App.jsx
+│   │   ├── index.css
+│   │   └── main.jsx
 │   ├── package.json
 │   └── vercel.json
-├── server/                 # Express and Socket.IO backend
-│   ├── controllers/        # Authentication and message logic
-│   ├── lib/                # Database, Cloudinary, and utilities
-│   ├── middleware/         # JWT authentication middleware
-│   ├── models/             # Mongoose schemas
-│   ├── routes/             # API routes
+├── server/
+│   ├── controllers/
+│   │   ├── messageController.js
+│   │   └── userController.js
+│   ├── lib/
+│   │   ├── cloudinary.js
+│   │   ├── db.js
+│   │   └── utils.js
+│   ├── middleware/
+│   │   └── auth.js
+│   ├── models/
+│   │   ├── Messages.js
+│   │   ├── Presence.js
+│   │   └── User.js
+│   ├── routes/
+│   │   ├── messageRoutes.js
+│   │   └── userRoutes.js
+│   ├── package.json
 │   ├── server.js
-│   ├── package.json
 │   └── vercel.json
-└── README.md               # Project documentation
+└── README.md
 ```
 
----
+## Installation
 
-## 🚀 Installation
-
-### 1. Clone the repository
+Clone the repository and install both projects:
 
 ```bash
 git clone https://github.com/mohit-capsitech/QuickChat.git
 cd QuickChat
-```
 
-### 2. Install frontend dependencies
-
-```bash
 cd client
 npm install
-```
 
-### 3. Install backend dependencies
-
-```bash
 cd ../server
 npm install
 ```
 
----
+## Environment Variables
 
-## 🔐 Environment Variables
-
-Create a `.env` file inside the **`server`** folder:
+Create `server/.env`:
 
 ```env
-MONGODB_URI=your_mongodb_connection_string
-JWT_SECRET=your_long_random_secret
+MONGODB_URI=mongodb://127.0.0.1:27017/quickchat
+JWT_SECRET=replace_with_a_long_random_secret
 CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
 CLOUDINARY_API_KEY=your_cloudinary_api_key
 CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 PORT=5000
+NODE_ENV=development
 ```
 
-Create a `.env` file inside the **`client`** folder:
+Create `client/.env`:
 
 ```env
 VITE_BACKEND_URL=http://localhost:5000
 ```
 
-### Variable Details
+### Variable Reference
 
-| Variable                | Required | Description                                            |
-| ----------------------- | -------: | ------------------------------------------------------ |
-| `MONGODB_URI`           |      Yes | MongoDB Atlas or local MongoDB connection string       |
-| `JWT_SECRET`            |      Yes | Long, random secret used to sign authentication tokens |
-| `CLOUDINARY_CLOUD_NAME` |      Yes | Cloudinary cloud name                                  |
-| `CLOUDINARY_API_KEY`    |      Yes | Cloudinary API key                                     |
-| `CLOUDINARY_API_SECRET` |      Yes | Cloudinary API secret                                  |
-| `PORT`                  |       No | Backend port; defaults to `5000`                       |
-| `VITE_BACKEND_URL`      |      Yes | Full backend URL used by the frontend                  |
+| Variable                | Required    | Used by | Description                                                          |
+| ----------------------- | ----------- | ------- | -------------------------------------------------------------------- |
+| `MONGODB_URI`           | Yes         | Server  | MongoDB connection string                                            |
+| `JWT_SECRET`            | Yes         | Server  | Secret used to sign and verify JWTs                                  |
+| `CLOUDINARY_CLOUD_NAME` | For uploads | Server  | Cloudinary cloud name                                                |
+| `CLOUDINARY_API_KEY`    | For uploads | Server  | Cloudinary API key                                                   |
+| `CLOUDINARY_API_SECRET` | For uploads | Server  | Cloudinary API secret                                                |
+| `PORT`                  | No          | Server  | Local server port; defaults to `5000`                                |
+| `NODE_ENV`              | No          | Server  | When set to `production`, the server does not call `server.listen()` |
+| `VITE_BACKEND_URL`      | Yes         | Client  | Full URL of the backend, with no trailing slash                      |
 
-> Never commit `.env` files or secrets to Git.
+Do not commit `.env` files or credentials.
 
----
+## Run Locally
 
-## ▶️ Run Locally
-
-Open **two terminals** from the QuickChat project folder.
-
-### Terminal 1 — Start the backend
+Start the backend from the repository root:
 
 ```bash
 cd server
 npm run server
 ```
 
-The backend will run at:
+`npm run server` uses Nodemon. The server listens on `http://localhost:5000` unless `PORT` is changed.
 
-```text
-http://localhost:5000
-```
-
-You can verify it at:
-
-```text
-http://localhost:5000/api/status
-```
-
-### Terminal 2 — Start the frontend
+In a second terminal, start the frontend:
 
 ```bash
 cd client
 npm run dev
 ```
 
-Vite will display the frontend URL, normally:
+Vite normally serves the application at `http://localhost:5173`. Open that URL and create an account or log in.
 
-```text
-http://localhost:5173
-```
+Useful local URLs:
 
-Open that URL in your browser and create an account to begin chatting.
+- Frontend: `http://localhost:5173`
+- API root: `http://localhost:5000/`
+- Server status: `http://localhost:5000/api/status`
 
----
+## Available Commands
 
-## 📜 Available Commands
+### Client
 
-### Frontend (`client`)
+| Command           | Description                                |
+| ----------------- | ------------------------------------------ |
+| `npm run dev`     | Start the Vite development server          |
+| `npm run build`   | Create a production build in `client/dist` |
+| `npm run preview` | Preview the production build               |
+| `npm run lint`    | Run Oxlint                                 |
 
-| Command           | Description                       |
-| ----------------- | --------------------------------- |
-| `npm run dev`     | Start the Vite development server |
-| `npm run build`   | Build the frontend for production |
-| `npm run preview` | Preview the production build      |
-| `npm run lint`    | Run Oxlint                        |
+### Server
 
-### Backend (`server`)
+| Command          | Description                    |
+| ---------------- | ------------------------------ |
+| `npm run server` | Start `server.js` with Nodemon |
+| `npm start`      | Start `server.js` with Node.js |
 
-| Command          | Description                   |
-| ---------------- | ----------------------------- |
-| `npm run server` | Start the server with Nodemon |
-| `npm start`      | Start the server with Node.js |
+## Application Routes
 
----
+The client uses browser routes:
 
-## 🌐 API Overview
+| Route      | Access                | Page            |
+| ---------- | --------------------- | --------------- |
+| `/login`   | Unauthenticated users | Login or signup |
+| `/`        | Authenticated users   | Chat home       |
+| `/profile` | Authenticated users   | Edit profile    |
 
-The backend exposes these main route groups:
+Unauthenticated users are redirected to `/login`. Authenticated users visiting `/login` are redirected to `/`.
 
-| Route             | Purpose                                                             |
-| ----------------- | ------------------------------------------------------------------- |
-| `/api/status`     | Check whether the server is running                                 |
-| `/api/auth/*`     | Signup, login, authentication check, and profile updates            |
-| `/api/messages/*` | Users, message history, sending, editing, deleting, and seen status |
+## REST API
 
-Socket.IO handles live events such as:
+All protected routes expect the JWT in the `token` request header.
 
-- `getOnlineUsers`
-- `newMessage`
-- `messageUpdated`
-- `messageDeleted`
-- `messageSeen`
-- `typing`
+### Authentication
 
----
+| Method | Endpoint                   | Protected | Purpose                                        |
+| ------ | -------------------------- | --------- | ---------------------------------------------- |
+| `POST` | `/api/auth/signup`         | No        | Create an account and return a JWT             |
+| `POST` | `/api/auth/login`          | No        | Authenticate and return a JWT                  |
+| `GET`  | `/api/auth/check`          | Yes       | Validate the token and return the current user |
+| `PUT`  | `/api/auth/update-profile` | Yes       | Update name, bio, and optional profile image   |
+| `GET`  | `/api/auth/online-users`   | Yes       | Return recently active user IDs                |
 
-## ☁️ Deployment
+### Messages
 
-The repository includes Vercel configuration for both applications.
+| Method   | Endpoint                   | Protected | Purpose                                                          |
+| -------- | -------------------------- | --------- | ---------------------------------------------------------------- |
+| `GET`    | `/api/messages/users`      | Yes       | Get users, unseen counts, and latest-message timestamps          |
+| `GET`    | `/api/messages/:id`        | Yes       | Get the conversation with a user and mark incoming messages seen |
+| `POST`   | `/api/messages/send/:id`   | Yes       | Send text or an image to a user                                  |
+| `PUT`    | `/api/messages/edit/:id`   | Yes       | Edit a sent text message                                         |
+| `DELETE` | `/api/messages/delete/:id` | Yes       | Delete a sent message                                            |
+| `PUT`    | `/api/messages/mark/:id`   | Yes       | Mark one incoming message seen                                   |
+
+### Server
+
+| Method | Endpoint      | Purpose                                  |
+| ------ | ------------- | ---------------------------------------- |
+| `GET`  | `/`           | Return the QuickChat API welcome message |
+| `GET`  | `/api/status` | Return a server-live response            |
+
+## Socket.IO Events
+
+The socket connection uses the JWT as `handshake.auth.token`.
+
+### Client to server
+
+| Event    | Payload                    | Purpose                                 |
+| -------- | -------------------------- | --------------------------------------- |
+| `typing` | `{ receiverId, isTyping }` | Notify a user that the sender is typing |
+
+### Server to client
+
+| Event            | Payload                  | Purpose                     |
+| ---------------- | ------------------------ | --------------------------- |
+| `getOnlineUsers` | Array of user IDs        | Update online-user presence |
+| `newMessage`     | Message document         | Deliver a new message       |
+| `messageUpdated` | Message document         | Update an edited message    |
+| `messageDeleted` | Message identity         | Remove a deleted message    |
+| `messageSeen`    | `{ _id }`                | Mark a sent message as seen |
+| `typing`         | `{ senderId, isTyping }` | Update typing status        |
+
+The server tracks every active socket per user, so multiple tabs or devices can remain connected for the same account.
+
+## Data Behavior
+
+- Passwords are stored as bcrypt hashes.
+- JWTs are created by `server/lib/utils.js`.
+- The client stores the JWT in `localStorage` under `token`.
+- Messages contain sender, receiver, optional text, optional image URL, seen status, and timestamps.
+- Seen messages receive a MongoDB TTL `deleteAt` timestamp one minute after they are marked seen.
+- Profile and chat images are uploaded to Cloudinary in the `ChatApp` folder.
+- User, message, and presence schemas are defined in `server/models`.
+
+## Deployment
+
+Both directories contain a `vercel.json`.
 
 ### Frontend
 
-1. Import the `client` folder as a Vercel project.
-2. Set `VITE_BACKEND_URL` to your deployed backend URL.
-3. Build command: `npm run build`
-4. Output directory: `dist`
+1. Import `client/` as a Vercel project.
+2. Set `VITE_BACKEND_URL` to the deployed backend URL.
+3. Use `npm run build` as the build command.
+4. Use `dist` as the output directory.
 
 ### Backend
 
-1. Import the `server` folder as a Vercel project.
-2. Add all server environment variables in Vercel.
-3. Set `NODE_ENV` to `production`.
+1. Import `server/` as a Vercel project.
+2. Add `MONGODB_URI`, `JWT_SECRET`, and the Cloudinary variables.
+3. Set `NODE_ENV=production`.
 4. Deploy the project.
 
-> For production, update `VITE_BACKEND_URL` to the deployed backend URL and restart/rebuild the frontend.
+The backend entry point is `server.js`, and `server/vercel.json` routes requests to it. In production, `server.js` exports the HTTP server instead of calling `server.listen()`, which is the expected pattern for the Vercel Node runtime.
 
----
+After changing `VITE_BACKEND_URL`, rebuild and redeploy the frontend.
 
-## 🧰 Troubleshooting
+## Troubleshooting
 
-### Frontend cannot connect to the backend
+### Frontend cannot reach the backend
 
-- Confirm the backend is running.
-- Check `VITE_BACKEND_URL` in `client/.env`.
-- Restart the frontend after changing `.env`.
-- Ensure the URL does not include a trailing `/`.
+- Confirm `VITE_BACKEND_URL` is the complete backend URL.
+- Remove a trailing slash from `VITE_BACKEND_URL`.
+- Restart Vite after changing the client `.env`.
+- Confirm the backend is running and `/api/status` responds.
 
 ### MongoDB connection fails
 
-- Confirm `MONGODB_URI` is correct.
-- Allow your IP address in MongoDB Atlas.
-- Check that the database username and password are valid.
+- Verify `MONGODB_URI`.
+- For MongoDB Atlas, allow the server's IP address and verify database credentials.
+- Confirm that the database host is reachable from the server environment.
 
 ### Image upload fails
 
-- Confirm all three Cloudinary variables are present.
-- Verify the Cloudinary credentials in the Cloudinary dashboard.
+- Confirm all three Cloudinary variables are set.
+- Verify that the Cloudinary credentials are valid.
+- Check that the selected file is a PNG or JPEG image.
 
-### Socket connection is unauthorized
+### Socket connection is rejected
 
-- Log out and log in again.
-- Confirm `JWT_SECRET` is the same secret used by the backend.
-- Clear the browser's local storage if an old token remains.
+- Log out and log back in to issue a fresh JWT.
+- Confirm `JWT_SECRET` is identical across server processes.
+- Clear the browser's `token` value if it contains an expired JWT.
 
----
+### Login or protected request fails
 
-## 👥 Credits
+- Confirm the server's `JWT_SECRET` is set.
+- Check that the client is sending requests to the correct backend.
+- Clear browser local storage and log in again if the saved token is stale.
 
-- **Made by:** [Jagdish Suthar ツ](https://github.com/jagdishsuthar-capsitech)
-- **Published by:** Mohit
+## Security Notes
 
----
-
-<div align="center">
-
-### QuickChat — Chat faster. Stay connected.
-
-</div>
+- Keep `JWT_SECRET` and Cloudinary credentials private.
+- Use a strong, random `JWT_SECRET`.
+- Use HTTPS for production frontend and backend URLs.
+- The current CORS configuration allows any origin, so restrict it for a production deployment if the API should be private.
+- The current API authentication uses a custom `token` header rather than an Authorization bearer header.
