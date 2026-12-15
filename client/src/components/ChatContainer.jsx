@@ -25,15 +25,25 @@ const ChatContainer = () => {
   const scrollEnd = useRef();
   const inputRef = useRef();
   const emojiPickerRef = useRef();
+  const editTextareaRef = useRef();
   const inputSelectionRef = useRef({ start: 0, end: 0 });
   const isSendingRef = useRef(false);
   const typingTimeoutRef = useRef(null);
 
   const [input, setInput] = useState("");
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
-  const [openMenuId, setOpenMenuId] = useState(null);
+  const [hoverMenuId, setHoverMenuId] = useState(null);
+  const [hoverMenuPlacement, setHoverMenuPlacement] = useState("above");
   const [editingMessageId, setEditingMessageId] = useState(null);
   const [editText, setEditText] = useState("");
+
+  const resizeEditTextarea = () => {
+    const textarea = editTextareaRef.current;
+    if (!textarea) return;
+
+    textarea.style.height = "0";
+    textarea.style.height = `${textarea.scrollHeight}px`;
+  };
 
   const stopTyping = () => {
     if (typingTimeoutRef.current) {
@@ -139,9 +149,7 @@ const ChatContainer = () => {
   };
 
   const handleDeleteMessage = async (messageId) => {
-    if (await deleteMessage(messageId)) {
-      setOpenMenuId(null);
-    }
+    await deleteMessage(messageId);
   };
 
   useEffect(() => {
@@ -164,6 +172,12 @@ const ChatContainer = () => {
       scrollEnd.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages]);
+
+  useEffect(() => {
+    if (editingMessageId) {
+      resizeEditTextarea();
+    }
+  }, [editingMessageId, editText]);
 
   useEffect(() => {
     if (!emojiPickerOpen) return;
@@ -224,30 +238,70 @@ const ChatContainer = () => {
           return (
             <div
               key={msg._id || index}
-              className={`flex items-end gap-2 justify-end ${!isOwnMessage && "flex-row-reverse"
-                }`}
+              className={`flex items-end gap-2 justify-end ${
+                !isOwnMessage && "flex-row-reverse"
+              }`}
             >
               {msg.image ? (
-                <img
-                  src={msg.image}
-                  alt="image"
-                  className="max-w-58 border border-gray-700 rounded-lg overflow-hidden mb-8"
-                />
+                <div
+                  className="relative mb-8"
+                  onMouseEnter={() => isOwnMessage && setHoverMenuId(msg._id)}
+                  onMouseMove={(event) => {
+                    if (!isOwnMessage) return;
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    setHoverMenuPlacement(
+                      event.clientY < rect.top + rect.height / 2
+                        ? "above"
+                        : "below",
+                    );
+                  }}
+                  onMouseLeave={() => setHoverMenuId(null)}
+                >
+                  <img
+                    src={msg.image}
+                    alt="image"
+                    className="max-w-58 border border-gray-700 rounded-lg overflow-hidden"
+                  />
+                  {isOwnMessage && hoverMenuId === msg._id && (
+                    <div
+                      className={`absolute left-0 z-20 min-w-24 rounded-md border border-gray-600 bg-gray-900 py-1 shadow-lg ${
+                        hoverMenuPlacement === "above"
+                          ? "bottom-full mb-1"
+                          : "top-full mt-1"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMessage(msg._id)}
+                        className="block w-full px-3 py-1.5 text-left text-sm text-red-300 hover:bg-white/10"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
               ) : isEditing ? (
                 <form
                   onSubmit={handleSaveEdit}
-                  className="mb-8 flex items-center gap-2 rounded-lg bg-violet-500/30 p-2"
+                  className="mb-8 flex items-end gap-2"
                 >
-                  <input
-                    type="text"
+                  <textarea
+                    ref={editTextareaRef}
                     value={editText}
                     onChange={(e) => setEditText(e.target.value)}
                     aria-label="Edit message"
-                    className="min-w-0 w-36 bg-transparent text-sm text-white outline-none"
+                    rows={1}
+                    wrap="soft"
+                    className="block max-w-50 resize-none overflow-hidden break-normal rounded-lg bg-violet-500/30 p-2 text-sm font-light text-white outline-none"
                     autoFocus
                   />
-                  <button type="submit" className="text-xs text-white">
-                    Save
+                  <button
+                    type="submit"
+                    aria-label="Save changes"
+                    title="Save"
+                    className="mb-2 text-xl leading-none text-green-400 hover:text-green-300"
+                  >
+                    ✓
                   </button>
                   <button
                     type="button"
@@ -255,58 +309,50 @@ const ChatContainer = () => {
                       setEditingMessageId(null);
                       setEditText("");
                     }}
-                    className="text-xs text-gray-300"
+                    aria-label="Cancel editing"
+                    title="Cancel"
+                    className="mb-2 text-xl leading-none text-gray-300 hover:text-white"
                   >
-                    Cancel
+                    ✕
                   </button>
                 </form>
               ) : (
-                <p
-                  className={`p-2 max-w-50 md:text-sm font-light rounded-lg mb-8 break-all bg-violet-500/30 text-white ${isOwnMessage ? "rounded-br-none" : "rounded-bl-none"
-                    }`}
+                <div
+                  className="relative mb-8"
+                  onMouseEnter={() => isOwnMessage && setHoverMenuId(msg._id)}
+                  onMouseMove={(event) => {
+                    if (!isOwnMessage) return;
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    setHoverMenuPlacement(
+                      event.clientY < rect.top + rect.height / 2
+                        ? "above"
+                        : "below",
+                    );
+                  }}
+                  onMouseLeave={() => setHoverMenuId(null)}
                 >
-                  {msg.text}
-                  {isOwnMessage && (
-                    <svg
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className={`ml-1 inline-block h-4 w-4 align-text-bottom ${msg.seen ? "text-blue-400" : "text-gray-300"
-                        }`}
-                      aria-label={msg.seen ? "Read" : "Sent"}
-                    >
-                      <circle cx="8" cy="8" r="6.25" />
-                      <path d="m5.4 8.1 1.7 1.7 3.5-3.6" />
-                    </svg>
-                  )}
-                </p>
-              )}
-
-              {isOwnMessage && !isEditing && (
-                <div className="relative mb-8">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpenMenuId(openMenuId === msg._id ? null : msg._id)
-                    }
-                    aria-label="Message actions"
-                    aria-expanded={openMenuId === msg._id}
-                    className="rounded-full px-1 text-lg leading-none text-gray-300 hover:bg-white/10"
+                  <p
+                    className={`p-2 max-w-50 md:text-sm font-light rounded-lg break-normal bg-violet-500/30 text-white ${
+                      isOwnMessage ? "rounded-br-none" : "rounded-bl-none"
+                    }`}
                   >
-                    ⋯
-                  </button>
-                  {openMenuId === msg._id && (
-                    <div className="absolute right-0 bottom-full z-20 mb-1 min-w-24 rounded-md border border-gray-600 bg-gray-900 py-1 shadow-lg">
+                    {msg.text}
+                  </p>
+                  {isOwnMessage && hoverMenuId === msg._id && (
+                    <div
+                      className={`absolute left-0 z-20 min-w-24 rounded-md border border-gray-600 bg-gray-900 py-1 shadow-lg ${
+                        hoverMenuPlacement === "above"
+                          ? "bottom-full mb-1"
+                          : "top-full mt-1"
+                      }`}
+                    >
                       {msg.text && (
                         <button
                           type="button"
                           onClick={() => {
                             setEditingMessageId(msg._id);
                             setEditText(msg.text);
-                            setOpenMenuId(null);
+                            setHoverMenuId(null);
                           }}
                           className="block w-full px-3 py-1.5 text-left text-sm text-white hover:bg-white/10"
                         >
@@ -323,6 +369,24 @@ const ChatContainer = () => {
                     </div>
                   )}
                 </div>
+              )}
+
+              {isOwnMessage && !isEditing && msg.text && (
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={`mb-8 h-4 w-4 shrink-0 ${
+                    msg.seen ? "text-blue-400" : "text-gray-300"
+                  }`}
+                  aria-label={msg.seen ? "Read" : "Sent"}
+                >
+                  <circle cx="8" cy="8" r="6.25" />
+                  <path d="m5.4 8.1 1.7 1.7 3.5-3.6" />
+                </svg>
               )}
 
               <div className="text-center text-xs">
@@ -387,7 +451,6 @@ const ChatContainer = () => {
                 />
               </div>
             )}
-
           </div>
           <input
             ref={inputRef}
