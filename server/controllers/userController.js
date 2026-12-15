@@ -2,6 +2,9 @@ import { generateToken } from "../lib/utils.js";
 import User from "../models/User.js";
 import bcrypt from "bcryptjs";
 import cloudinary from "../lib/cloudinary.js";
+import Presence from "../models/Presence.js";
+
+export const PRESENCE_TIMEOUT_MS = 45 * 1000;
 
 // Signup a new user
 export const signup = async (req, res) => {
@@ -74,6 +77,23 @@ export const checkAuth = async (req, res) => {
   res.json({ success: true, user: req.user });
 };
 
+export const getOnlineUsers = async (req, res) => {
+  try {
+    const cutoff = new Date(Date.now() - PRESENCE_TIMEOUT_MS);
+    const presence = await Presence.find({ lastSeenAt: { $gte: cutoff } })
+      .select("userId")
+      .lean();
+
+    res.json({
+      success: true,
+      onlineUsers: presence.map(({ userId }) => String(userId)),
+    });
+  } catch (error) {
+    console.log(error.message);
+    res.json({ success: false, message: error.message });
+  }
+};
+
 // Controller to update user profile details
 export const updateProfile = async (req, res) => {
   try {
@@ -86,7 +106,7 @@ export const updateProfile = async (req, res) => {
       updatedUser = await User.findByIdAndUpdate(
         userId,
         { bio, fullName },
-        { new: true }
+        { new: true },
       );
     } else {
       const upload = await cloudinary.uploader.upload(profilePic, {
@@ -96,7 +116,7 @@ export const updateProfile = async (req, res) => {
       updatedUser = await User.findByIdAndUpdate(
         userId,
         { profilePic: upload.secure_url, bio, fullName },
-        { new: true }
+        { new: true },
       );
     }
 

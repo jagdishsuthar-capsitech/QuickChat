@@ -6,6 +6,7 @@ import { emitToUser } from "../server.js";
 const notifyMessageSeen = (message) => {
   emitToUser(message.senderId, "messageSeen", {
     _id: String(message._id),
+    deleteAt: message.deleteAt,
   });
 };
 
@@ -94,7 +95,7 @@ export const markMessageAsSeen = async (req, res) => {
       notifyMessageSeen(message);
     }
 
-    res.json({ success: true });
+    res.json({ success: true, deleteAt: message.deleteAt });
   } catch (error) {
     console.log(error.message);
     res.json({ success: false, message: error.message });

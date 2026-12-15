@@ -12,6 +12,8 @@ const Sidebar = () => {
     setSelectedUser,
     unseenMessages,
     setUnseenMessages,
+    notificationPermission,
+    requestNotificationPermission,
   } = useContext(ChatContext);
 
   const { logout, onlineUsers } = useContext(AuthContext);
@@ -45,13 +47,32 @@ const Sidebar = () => {
               alt="menu"
               className="max-h-5 cursor-pointer"
             />
-            <div className="absolute top-full right-0 z-20 w-32 p-5 rounded-md bg-[#282142] border border-gray-600 text-gray-100 hidden group-hover:block">
+            <div className="absolute top-full right-0 z-20 w-44 p-5 rounded-md bg-[#282142] border border-gray-600 text-gray-100 hidden group-hover:block">
               <p
                 onClick={() => navigate("/profile")}
                 className="cursor-pointer text-sm"
               >
                 Edit Profile
               </p>
+              <hr className="my-2 border-t border-gray-500" />
+              <button
+                type="button"
+                onClick={requestNotificationPermission}
+                disabled={
+                  notificationPermission === "granted" ||
+                  notificationPermission === "denied" ||
+                  notificationPermission === "unsupported"
+                }
+                className="cursor-pointer text-left text-sm disabled:cursor-not-allowed disabled:text-neutral-400"
+              >
+                {notificationPermission === "granted"
+                  ? "Notifications enabled"
+                  : notificationPermission === "denied"
+                    ? "Notifications blocked"
+                    : notificationPermission === "unsupported"
+                      ? "Notifications unsupported"
+                      : "Enable notifications"}
+              </button>
               <hr className="my-2 border-t border-gray-500" />
               <p onClick={() => logout()} className="cursor-pointer text-sm">
                 Logout

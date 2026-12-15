@@ -1,10 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import { io } from "socket.io-client";
@@ -22,42 +16,67 @@ export const AuthProvider = ({ children }) => {
   const socketRef = useRef(null);
   const hasCheckedAuthRef = useRef(false);
 
-  // Connect socket function to handle socket connection and online users updates
-  const connectSocket = useCallback((userData, socketToken) => {
-    if (!userData || !socketToken) return;
-
-    const existingSocket = socketRef.current;
-    if (existingSocket?.auth?.token === socketToken) {
-      if (!existingSocket.connected) {
-        existingSocket.connect();
+  const fetchOnlineUsers = useCallback(async () => {
+    try {
+      const { data } = await axios.get("/api/auth/online-users");
+      if (data.success) {
+        setOnlineUsers(data.onlineUsers);
       }
-      return;
+    } catch (error) {
+      console.error("Failed to fetch online users:", error);
     }
-
-    if (existingSocket) {
-      existingSocket.disconnect();
-      existingSocket.removeAllListeners();
-    }
-
-    const newSocket = io(backendUrl, {
-      auth: { token: socketToken },
-      autoConnect: false,
-      transports: ["websocket"]
-    });
-
-    socketRef.current = newSocket;
-    setSocket(newSocket);
-
-    newSocket.on("getOnlineUsers", (userIds) => {
-      setOnlineUsers(userIds);
-    });
-
-    newSocket.on("connect_error", (error) => {
-      toast.error(error.message);
-    });
-
-    newSocket.connect();
   }, []);
+
+  // Connect socket function to handle socket connection and online users updates
+  const connectSocket = useCallback(
+    (userData, socketToken) => {
+      if (!userData || !socketToken) return;
+
+      const existingSocket = socketRef.current;
+      if (existingSocket?.auth?.token === socketToken) {
+        if (!existingSocket.connected) {
+          existingSocket.connect();
+        }
+        return;
+      }
+
+      if (existingSocket) {
+        existingSocket.disconnect();
+        existingSocket.removeAllListeners();
+      }
+
+      const newSocket = io(backendUrl, {
+        auth: { token: socketToken },
+        autoConnect: false,
+        transports: ["websocket"],
+      });
+
+      socketRef.current = newSocket;
+      setSocket(newSocket);
+
+      let heartbeatInterval;
+
+      newSocket.on("getOnlineUsers", fetchOnlineUsers);
+      newSocket.on("connect", () => {
+        fetchOnlineUsers();
+        newSocket.emit("presenceHeartbeat");
+        clearInterval(heartbeatInterval);
+        heartbeatInterval = setInterval(() => {
+          newSocket.emit("presenceHeartbeat");
+        }, 10000);
+      });
+      newSocket.on("disconnect", () => {
+        clearInterval(heartbeatInterval);
+      });
+
+      newSocket.on("connect_error", (error) => {
+        toast.error(error.message);
+      });
+
+      newSocket.connect();
+    },
+    [fetchOnlineUsers],
+  );
 
   // Check if user is authenticated and if so, set the user data and connect the socket
   const checkAuth = useCallback(async () => {
@@ -127,6 +146,15 @@ export const AuthProvider = ({ children }) => {
       checkAuth();
     }
   }, [checkAuth, token]);
+
+  useEffect(() => {
+    if (!token) return;
+
+    fetchOnlineUsers();
+    const interval = setInterval(fetchOnlineUsers, 15000);
+
+    return () => clearInterval(interval);
+  }, [fetchOnlineUsers, token]);
 
   useEffect(() => {
     return () => {

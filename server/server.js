@@ -7,6 +7,7 @@ import userRouter from "./routes/userRoutes.js";
 import messageRouter from "./routes/messageRoutes.js";
 import { Server } from "socket.io";
 import jwt from "jsonwebtoken";
+import Presence from "./models/Presence.js";
 
 // Create Express app and HTTP server
 const app = express();
@@ -27,6 +28,44 @@ export const emitToUser = (userId, event, payload) => {
   socketIds.forEach((socketId) => {
     io.to(socketId).emit(event, payload);
   });
+};
+
+const touchPresence = async (userId, socketId) => {
+  try {
+    await Presence.findOneAndUpdate(
+      { userId },
+      {
+        $addToSet: { socketIds: socketId },
+        $set: { lastSeenAt: new Date() },
+      },
+      { upsert: true, new: true },
+    );
+  } catch (error) {
+    if (error?.code !== 11000) throw error;
+
+    await Presence.findOneAndUpdate(
+      { userId },
+      {
+        $addToSet: { socketIds: socketId },
+        $set: { lastSeenAt: new Date() },
+      },
+    );
+  }
+};
+
+const removePresence = async (userId, socketId) => {
+  const presence = await Presence.findOneAndUpdate(
+    { userId },
+    { $pull: { socketIds: socketId } },
+    { new: true },
+  );
+
+  if (presence && presence.socketIds.length === 0) {
+    await Presence.deleteOne({
+      _id: presence._id,
+      socketIds: { $size: 0 },
+    });
+  }
 };
 
 io.use((socket, next) => {
@@ -53,8 +92,18 @@ io.on("connection", (socket) => {
   socketIds.add(socket.id);
   userSocketMap.set(userId, socketIds);
 
+  touchPresence(userId, socket.id).catch((error) =>
+    console.error("Failed to update user presence:", error),
+  );
+
   // Emit online users to all connected clients
   io.emit("getOnlineUsers", Array.from(userSocketMap.keys()));
+
+  socket.on("presenceHeartbeat", () => {
+    touchPresence(userId, socket.id).catch((error) =>
+      console.error("Failed to update user presence:", error),
+    );
+  });
 
   socket.on("disconnect", () => {
     console.log("User Disconnected", userId);
@@ -64,6 +113,9 @@ io.on("connection", (socket) => {
     if (!activeSocketIds || activeSocketIds.size === 0) {
       userSocketMap.delete(userId);
     }
+    removePresence(userId, socket.id).catch((error) =>
+      console.error("Failed to remove user presence:", error),
+    );
     io.emit("getOnlineUsers", Array.from(userSocketMap.keys()));
   });
 

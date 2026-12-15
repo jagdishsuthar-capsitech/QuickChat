@@ -17,10 +17,77 @@ export const ChatProvider = ({ children }) => {
   const [selectedUser, setSelectedUser] = useState(null);
   const [unseenMessages, setUnseenMessages] = useState({});
   const [typingUsers, setTypingUsers] = useState({});
+  const [notificationPermission, setNotificationPermission] = useState(() =>
+    typeof Notification === "undefined"
+      ? "unsupported"
+      : Notification.permission,
+  );
   const getMessagesRequestRef = useRef(0);
   const seenMessageIdsRef = useRef(new Set());
+  const deleteTimersRef = useRef(new Map());
 
   const { socket, axios } = useContext(AuthContext);
+
+  const requestNotificationPermission = useCallback(async () => {
+    if (typeof Notification === "undefined") {
+      toast.error("Desktop notifications are not supported by this browser");
+      return;
+    }
+
+    if (Notification.permission === "denied") {
+      toast.error("Notifications are blocked in your browser settings");
+      return;
+    }
+
+    try {
+      const permission = await Notification.requestPermission();
+      setNotificationPermission(permission);
+
+      if (permission === "granted") {
+        toast.success("Desktop notifications enabled");
+      } else {
+        toast.error("Desktop notifications were not enabled");
+      }
+    } catch (error) {
+      console.error("Failed to request notification permission:", error);
+      toast.error("Could not enable desktop notifications");
+    }
+  }, []);
+
+  const clearMessageDeletionTimer = useCallback((messageId) => {
+    const timer = deleteTimersRef.current.get(messageId);
+    if (timer) {
+      clearTimeout(timer);
+      deleteTimersRef.current.delete(messageId);
+    }
+  }, []);
+
+  const scheduleMessageDeletion = useCallback(
+    (message) => {
+      if (!message?.deleteAt) return;
+
+      const messageId = String(message._id);
+      clearMessageDeletionTimer(messageId);
+
+      const remainingMs = new Date(message.deleteAt).getTime() - Date.now();
+      if (remainingMs <= 0) {
+        setMessages((prevMessages) =>
+          prevMessages.filter((item) => item._id !== messageId),
+        );
+        return;
+      }
+
+      const timer = setTimeout(() => {
+        deleteTimersRef.current.delete(messageId);
+        setMessages((prevMessages) =>
+          prevMessages.filter((item) => item._id !== messageId),
+        );
+      }, remainingMs);
+
+      deleteTimersRef.current.set(messageId, timer);
+    },
+    [clearMessageDeletionTimer],
+  );
 
   // Function to get all users for sidebar
   const getUsers = async () => {
@@ -47,7 +114,7 @@ export const ChatProvider = ({ children }) => {
       if (data.success && requestId === getMessagesRequestRef.current) {
         setMessages((previousMessages) => {
           const messagesById = new Map(
-            data.messages.map((message) => [message._id, message])
+            data.messages.map((message) => [message._id, message]),
           );
 
           previousMessages.forEach((message) => {
@@ -57,9 +124,10 @@ export const ChatProvider = ({ children }) => {
           });
 
           return Array.from(messagesById.values()).sort(
-            (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
+            (a, b) => new Date(a.createdAt) - new Date(b.createdAt),
           );
         });
+        data.messages.forEach(scheduleMessageDeletion);
       }
     } catch (error) {
       toast.error(error.message);
@@ -71,7 +139,7 @@ export const ChatProvider = ({ children }) => {
     try {
       const { data } = await axios.post(
         `/api/messages/send/${selectedUser._id}`,
-        messageData
+        messageData,
       );
 
       if (data.success) {
@@ -99,9 +167,10 @@ export const ChatProvider = ({ children }) => {
       if (data.success) {
         setMessages((prevMessages) =>
           prevMessages.map((message) =>
-            message._id === messageId ? data.message : message
-          )
+            message._id === messageId ? data.message : message,
+          ),
         );
+        scheduleMessageDeletion(data.message);
         return true;
       }
 
@@ -115,13 +184,12 @@ export const ChatProvider = ({ children }) => {
 
   const deleteMessage = async (messageId) => {
     try {
-      const { data } = await axios.delete(
-        `/api/messages/delete/${messageId}`
-      );
+      const { data } = await axios.delete(`/api/messages/delete/${messageId}`);
 
       if (data.success) {
+        clearMessageDeletionTimer(messageId);
         setMessages((prevMessages) =>
-          prevMessages.filter((message) => message._id !== messageId)
+          prevMessages.filter((message) => message._id !== messageId),
         );
         toast.success("Message deleted");
         return true;
@@ -144,7 +212,46 @@ export const ChatProvider = ({ children }) => {
         isTyping,
       });
     },
-    [selectedUser, socket]
+    [selectedUser, socket],
+  );
+
+  const showDesktopNotification = useCallback(
+    (newMessage) => {
+      if (
+        notificationPermission !== "granted" ||
+        (document.visibilityState === "visible" &&
+          selectedUser?._id === newMessage.senderId)
+      ) {
+        return;
+      }
+
+      const sender = users.find(
+        (user) => String(user._id) === String(newMessage.senderId),
+      );
+      try {
+        const notification = new Notification(
+          sender?.fullName || "New QuickChat message",
+          {
+            body: newMessage.text || "Sent an image",
+            icon: sender?.profilePic || "/favicon.svg",
+            badge: "/favicon.svg",
+            tag: `quickchat-${newMessage.senderId}`,
+            renotify: true,
+          },
+        );
+
+        notification.onclick = () => {
+          window.focus();
+          if (sender) {
+            setSelectedUser(sender);
+          }
+          notification.close();
+        };
+      } catch (error) {
+        console.error("Failed to show desktop notification:", error);
+      }
+    },
+    [notificationPermission, selectedUser, users],
   );
 
   // Function to subscribe to messages for selected user
@@ -157,10 +264,24 @@ export const ChatProvider = ({ children }) => {
         [newMessage.senderId]: false,
       }));
 
+      showDesktopNotification(newMessage);
+
       if (selectedUser && newMessage.senderId === selectedUser._id) {
         const seenMessage = { ...newMessage, seen: true };
         setMessages((prevMessages) => [...prevMessages, seenMessage]);
-        axios.put(`/api/messages/mark/${newMessage._id}`);
+        axios
+          .put(`/api/messages/mark/${newMessage._id}`)
+          .then(({ data }) => {
+            if (data.success) {
+              scheduleMessageDeletion({
+                _id: newMessage._id,
+                deleteAt: data.deleteAt,
+              });
+            }
+          })
+          .catch((error) => {
+            console.error("Failed to mark message as seen:", error);
+          });
       } else {
         setUnseenMessages((prevUnseenMessages) => ({
           ...prevUnseenMessages,
@@ -175,27 +296,30 @@ export const ChatProvider = ({ children }) => {
       if (selectedUser && updatedMessage.senderId === selectedUser._id) {
         setMessages((prevMessages) =>
           prevMessages.map((message) =>
-            message._id === updatedMessage._id ? updatedMessage : message
-          )
+            message._id === updatedMessage._id ? updatedMessage : message,
+          ),
         );
+        scheduleMessageDeletion(updatedMessage);
       }
     };
 
     const handleMessageDeleted = (deletedMessage) => {
+      clearMessageDeletionTimer(deletedMessage._id);
       if (selectedUser && deletedMessage.senderId === selectedUser._id) {
         setMessages((prevMessages) =>
-          prevMessages.filter((message) => message._id !== deletedMessage._id)
+          prevMessages.filter((message) => message._id !== deletedMessage._id),
         );
       }
     };
 
-    const handleMessageSeen = ({ _id }) => {
+    const handleMessageSeen = ({ _id, deleteAt }) => {
       seenMessageIdsRef.current.add(_id);
       setMessages((prevMessages) =>
         prevMessages.map((message) =>
-          message._id === _id ? { ...message, seen: true } : message
-        )
+          message._id === _id ? { ...message, seen: true } : message,
+        ),
       );
+      scheduleMessageDeletion({ _id, deleteAt });
     };
 
     const handleTyping = ({ senderId, isTyping }) => {
@@ -228,7 +352,22 @@ export const ChatProvider = ({ children }) => {
 
   useEffect(() => {
     return subscribeToMessages();
-  }, [socket, selectedUser]);
+  }, [
+    clearMessageDeletionTimer,
+    showDesktopNotification,
+    scheduleMessageDeletion,
+    socket,
+    selectedUser,
+  ]);
+
+  useEffect(() => {
+    const timers = deleteTimersRef.current;
+
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
 
   const value = {
     messages,
@@ -242,6 +381,8 @@ export const ChatProvider = ({ children }) => {
     emitTyping,
     typingUsers,
     setSelectedUser,
+    notificationPermission,
+    requestNotificationPermission,
     unseenMessages,
     setUnseenMessages,
   };
