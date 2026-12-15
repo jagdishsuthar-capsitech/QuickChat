@@ -16,8 +16,9 @@
 
 The project is divided into two independent applications:
 
-- **`client`** — React + Vite frontend
-- **`server`** — Express + Socket.IO backend
+- **`client`** - React + Vite frontend
+- **`server`** - Express + Socket.IO backend
+- start from - https://github.com/jagdishsuthar-capsitech/QuickChat.git and end very beautiful
 
 ---
 
