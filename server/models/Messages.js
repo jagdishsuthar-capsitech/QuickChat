@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-export const MESSAGE_EXPIRATION_MS = 1 * 60 * 1000;
+export const MESSAGE_EXPIRATION_MS = 10 * 60 * 1000;
 
 const messageSchema = new mongoose.Schema(
   {
