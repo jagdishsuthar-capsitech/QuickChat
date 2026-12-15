@@ -27,6 +27,31 @@ export const ChatProvider = ({ children }) => {
 
   const { socket, axios } = useContext(AuthContext);
 
+  const moveUserToTop = useCallback((userId, messageTimestamp) => {
+    setUsers((previousUsers) => {
+      const timestamp = new Date(messageTimestamp).getTime();
+
+      return previousUsers
+        .map((user) => {
+          if (String(user._id) !== String(userId)) return user;
+
+          const currentTimestamp = new Date(user.lastMessageAt || 0).getTime();
+          return {
+            ...user,
+            lastMessageAt:
+              timestamp > currentTimestamp
+                ? messageTimestamp
+                : user.lastMessageAt,
+          };
+        })
+        .sort(
+          (a, b) =>
+            new Date(b.lastMessageAt || 0).getTime() -
+            new Date(a.lastMessageAt || 0).getTime(),
+        );
+    });
+  }, []);
+
   const requestNotificationPermission = useCallback(async () => {
     if (typeof Notification === "undefined") {
       toast.error("Desktop notifications are not supported by this browser");
@@ -113,6 +138,7 @@ export const ChatProvider = ({ children }) => {
 
           return [...prevMessages, message];
         });
+        moveUserToTop(selectedUser._id, data.newMessage.createdAt);
       } else {
         toast.error(data.message);
       }
@@ -227,6 +253,7 @@ export const ChatProvider = ({ children }) => {
       }));
 
       showDesktopNotification(newMessage);
+      moveUserToTop(newMessage.senderId, newMessage.createdAt);
 
       if (selectedUser && newMessage.senderId === selectedUser._id) {
         const seenMessage = { ...newMessage, seen: true };
@@ -299,7 +326,7 @@ export const ChatProvider = ({ children }) => {
 
   useEffect(() => {
     return subscribeToMessages();
-  }, [showDesktopNotification, socket, selectedUser]);
+  }, [moveUserToTop, showDesktopNotification, socket, selectedUser]);
 
   const value = {
     messages,

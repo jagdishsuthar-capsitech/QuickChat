@@ -13,7 +13,7 @@ const notifyMessageSeen = (message) => {
 export const getUsersForSidebar = async (req, res) => {
   try {
     const userId = req.user._id;
-    const [filteredUsers, unseenCounts] = await Promise.all([
+    const [filteredUsers, unseenCounts, latestMessages] = await Promise.all([
       User.find({ _id: { $ne: userId } })
         .select("-password")
         .lean(),
@@ -21,13 +21,54 @@ export const getUsersForSidebar = async (req, res) => {
         { $match: { receiverId: userId, seen: false } },
         { $group: { _id: "$senderId", count: { $sum: 1 } } },
       ]),
+      Message.aggregate([
+        {
+          $match: {
+            $or: [{ senderId: userId }, { receiverId: userId }],
+          },
+        },
+        {
+          $project: {
+            counterpartId: {
+              $cond: [
+                { $eq: ["$senderId", userId] },
+                "$receiverId",
+                "$senderId",
+              ],
+            },
+            createdAt: 1,
+          },
+        },
+        {
+          $group: {
+            _id: "$counterpartId",
+            lastMessageAt: { $max: "$createdAt" },
+          },
+        },
+      ]),
     ]);
 
     const unseenMessages = Object.fromEntries(
       unseenCounts.map(({ _id, count }) => [String(_id), count]),
     );
+    const latestMessagesByUser = new Map(
+      latestMessages.map(({ _id, lastMessageAt }) => [
+        String(_id),
+        lastMessageAt,
+      ]),
+    );
+    const users = filteredUsers
+      .map((user) => ({
+        ...user,
+        lastMessageAt: latestMessagesByUser.get(String(user._id)) || null,
+      }))
+      .sort(
+        (a, b) =>
+          new Date(b.lastMessageAt || 0).getTime() -
+          new Date(a.lastMessageAt || 0).getTime(),
+      );
 
-    res.json({ success: true, users: filteredUsers, unseenMessages });
+    res.json({ success: true, users, unseenMessages });
   } catch (error) {
     console.log(error.message);
     res.json({ success: false, message: error.message });
